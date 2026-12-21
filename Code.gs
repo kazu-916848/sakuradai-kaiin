@@ -579,10 +579,14 @@ function readStaffRaw_() {
     .filter(s => s.userId);
 }
 
+// 「選択肢」シートがない・空のときは、プログラムに書いてある初期値を使う
 function readChoicesRaw_() {
-  const rows = dataRows_(sheet_(SH.CHOICE), 2);
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SH.CHOICE);
+  const rows = sh ? dataRows_(sh, 2) : [];
   const pick = col => rows.map(r => choiceStr_(r[col])).filter(Boolean);
-  return { han: pick(0), pta: pick(1) };
+  const han = pick(0), pta = pick(1);
+  if (!han.length) console.warn('「選択肢」シートに班名がないため、初期値を使います。setup を実行してください。');
+  return { han: han.length ? han : HAN_DEFAULTS.slice(), pta: pta.length ? pta : PTA_DEFAULTS.slice() };
 }
 
 function getSettingsRaw_() {

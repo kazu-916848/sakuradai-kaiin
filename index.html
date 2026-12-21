@@ -79,7 +79,7 @@
 </header>
 <nav id="tabs"></nav>
 <main id="view"><div class="spinner">読み込んでいます…</div></main>
-<p class="muted center" style="margin:.4rem 0 1rem">画面の版：第1版</p>
+<p class="muted center" style="margin:.4rem 0 1rem">画面の版：第1.1版</p>
 <script>
 // ▼ここを書き換える
 const LIFF_ID = '2013331353-l6hVkrWd';
@@ -311,6 +311,7 @@ function showForm(err) {
   </div>
   <div class="card">
     <label style="margin-top:0">班名<span class="req">必須</span></label>
+    ${state.choices.han.length ? "" : `<div class="msg error">班名の選択肢を読み込めませんでした。画面を閉じて開き直してください。直らないときは、お問い合わせ先にご連絡ください。</div>`}
     <select id="f-han">${options(state.choices.han, d.han, "選んでください")}</select>
     <label>地区PTA班名<span id="pta-mark"></span></label>
     <select id="f-pta">${options(state.choices.pta, d.pta, "選ばない")}</select>
