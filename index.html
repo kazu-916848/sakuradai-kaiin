@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>桜台自治会 会員確認</title>
+<script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<style>
+  /* 文字の大きさは html の font-size（初期 20px）を基準にした rem で決める。
+     画面右上の「文字」ボタンで 20／23／26px に切り替えられる */
+  :root { --main: #2e7d4f; --main-light: #e8f3ec; --line: #c9d0cc; --text: #1a1a1a; --sub: #555; --warn: #b3261e; }
+  html { font-size: 20px; -webkit-text-size-adjust: 100%; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; font-size: 1rem; color: var(--text); background: #f6f7f6; line-height: 1.65; }
+  /* 見出し帯とタブは、文字を大きくしても折り返さないよう大きさを抑える */
+  header { background: var(--main); color: #fff; padding: 10px 12px; font-weight: bold; font-size: 18px; display: flex; align-items: center; gap: 8px; }
+  header .title { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .size-switch { display: flex; align-items: center; gap: 4px; font-size: 13px; font-weight: normal; flex: none; }
+  .size-switch button { border: 1px solid rgba(255,255,255,.7); background: transparent; color: #fff; border-radius: 6px; padding: 3px 7px; font-size: 14px; min-width: 34px; }
+  .size-switch button.on { background: #fff; color: var(--main); font-weight: bold; }
+  nav { display: flex; background: #fff; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 1; }
+  nav button { flex: 1; border: none; background: none; padding: .6rem .2rem; font-size: min(.95rem, 20px); white-space: nowrap; color: var(--sub); border-bottom: 4px solid transparent; }
+  nav button.active { color: var(--main); border-bottom-color: var(--main); font-weight: bold; }
+  main { padding: .6rem; max-width: 40rem; margin: 0 auto; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: .75rem; margin-bottom: .6rem; }
+  .card h2 { font-size: 1.1rem; margin: 0 0 .3rem; line-height: 1.45; }
+  .meta { color: var(--sub); font-size: .95rem; margin: .1rem 0; }
+  .detail { white-space: pre-wrap; margin: .4rem 0; font-size: .95rem; }
+  .badge { display: inline-block; font-size: .8rem; padding: 0 .45rem; border-radius: 1rem; background: var(--main-light); color: var(--main); margin-left: .3rem; vertical-align: middle; font-weight: bold; }
+  .badge.off { background: #eee; color: var(--sub); }
+  .badge.warn { background: #fdecea; color: var(--warn); }
+  button.primary, button.secondary, button.danger { display: block; width: 100%; padding: .65rem; font-size: 1rem; border-radius: 8px; margin-top: .5rem; font-family: inherit; }
+  button.primary { background: var(--main); color: #fff; border: none; font-weight: bold; }
+  button.primary:disabled { background: #aab5ae; }
+  button.secondary { background: #fff; color: var(--main); border: 2px solid var(--main); font-weight: bold; }
+  button.danger { background: #fff; color: var(--warn); border: 2px solid var(--warn); font-weight: bold; }
+  .row-buttons { display: flex; gap: .4rem; }
+  .row-buttons button { margin-top: .5rem; }
+  label { display: block; font-weight: bold; margin-top: .65rem; font-size: .95rem; }
+  .req { color: var(--warn); font-size: .8rem; margin-left: .2rem; }
+  input, select, textarea { width: 100%; font-size: 1rem; padding: .5rem; border: 1px solid #aab3ae; border-radius: 6px; background: #fff; font-family: inherit; }
+  textarea { min-height: 4rem; }
+  /* 参加者1人分：1段目に氏名、2段目に区分と削除ボタン（文字を大きくしても氏名欄がつぶれないように） */
+  .msg { padding: .55rem .65rem; border-radius: 8px; margin-bottom: .6rem; }
+  .msg.error { background: #fdecea; color: var(--warn); }
+  .msg.info { background: var(--main-light); color: var(--main); }
+  .muted { color: var(--sub); font-size: .9rem; }
+  .center { text-align: center; }
+  table.summary { width: 100%; border-collapse: collapse; font-size: .95rem; margin-top: .3rem; }
+  table.summary th { text-align: left; color: var(--sub); font-weight: normal; width: 5.5em; vertical-align: top; padding: .15rem 0; }
+  table.summary td { padding: .15rem 0; }
+  .link { background: none; border: none; color: var(--main); text-decoration: underline; font-size: .95rem; padding: .4rem 0; font-family: inherit; }
+  details summary { font-weight: bold; color: var(--main); padding: .2rem 0; }
+  .spinner { text-align: center; color: var(--sub); padding: 2rem 0; }
+  .overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, .45); display: flex; align-items: center; justify-content: center; padding: .8rem; z-index: 10; }
+  .dialog { background: #fff; border-radius: 12px; padding: 1rem .8rem .8rem; width: 100%; max-width: 26rem; }
+  .dialog p { margin: 0 0 .4rem; white-space: pre-wrap; }
+  .dialog input { margin-top: .2rem; }
+
+  fieldset.q { border: none; padding: 0; margin: .65rem 0 0; min-width: 0; }
+  fieldset.q legend { font-weight: bold; font-size: .95rem; padding: 0; }
+  label.choice { display: flex; align-items: center; gap: .5rem; font-weight: normal; margin-top: .35rem; padding: .4rem .55rem; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+  label.choice input { width: 1.3rem; height: 1.3rem; flex: none; margin: 0; }
+  /* ---------- 会員確認 ---------- */
+  .filter { display: flex; gap: .3rem; flex-wrap: wrap; margin-bottom: .6rem; }
+  .filter button { flex: 1 1 auto; border: 2px solid var(--main); background: #fff; color: var(--main); border-radius: 8px; padding: .4rem .3rem; font-size: .9rem; font-family: inherit; font-weight: bold; }
+  .filter button.on { background: var(--main); color: #fff; }
+  .count-list { display: flex; flex-wrap: wrap; gap: .2rem .8rem; font-size: .95rem; margin: .3rem 0 0; padding: 0; list-style: none; }
+  table.summary th { width: 6.6em; }
+  .memo { white-space: pre-wrap; font-size: .85rem; color: var(--sub); margin: .3rem 0 0; }
+</style>
+</head>
+<body>
+<header>
+  <span class="title">桜台自治会 会員確認</span>
+  <span class="size-switch" id="size-switch">文字
+    <button data-size="20">中</button><button data-size="23">大</button><button data-size="26">特大</button>
+  </span>
+</header>
+<nav id="tabs"></nav>
+<main id="view"><div class="spinner">読み込んでいます…</div></main>
+<p class="muted center" style="margin:.4rem 0 1rem">画面の版：第1版</p>
+<script>
+// ▼ここを書き換える
+const LIFF_ID = "ここにLIFF_IDを入れる";
+const GAS_URL = "ここにGASのウェブアプリのURLを入れる";
+// ▲ここまで
+
+const ST = { WAIT: "確認待ち", OK: "確認済み", NG: "お断り", CANCEL: "取り消し" };
+const state = {
+  tab: "me", me: null, choices: { han: [], pta: [] }, ptaOnly: "地区PTAのみ", contact: "",
+  isStaff: false, staffName: "", draft: null,
+  staff: null, filter: "wait", han: "", search: "",
+};
+const view = document.getElementById("view");
+
+// 必須・任意の印
+function reqMark(required) {
+  return required ? `<span class="req">必須</span>` : `<span class="muted" style="font-weight:normal;font-size:.8rem;margin-left:.2rem">任意</span>`;
+}
+
+// ---------- 文字の大きさ（中・大・特大。この端末に覚えておく） ----------
+const SIZES = [20, 23, 26];
+function applySize(px) {
+  document.documentElement.style.fontSize = px + "px";
+  document.querySelectorAll("#size-switch button").forEach(b => b.classList.toggle("on", b.dataset.size === String(px)));
+  try { localStorage.setItem("fontSize", String(px)); } catch (e) { /* 保存できない環境でも表示は変える */ }
+}
+(function initSize() {
+  let px = SIZES[0];
+  try { px = Number(localStorage.getItem("fontSize")) || SIZES[0]; } catch (e) { /* 読めなければ「中」 */ }
+  if (SIZES.indexOf(px) < 0) px = SIZES[0];
+  applySize(px);
+  document.querySelectorAll("#size-switch button").forEach(b => b.onclick = () => applySize(Number(b.dataset.size)));
+})();
+
+// ---------- 共通 ----------
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+async function api(action, data) {
+  const idToken = liff.getIDToken();
+  if (!idToken) throw new Error("LINEのログイン情報が取れませんでした。画面を閉じて開き直してください。");
+  const res = await fetch(GAS_URL, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify(Object.assign({}, data || {}, { action, idToken })),
+  });
+  const json = await res.json();
+  if (!json.ok) {
+    const err = new Error(json.error || "エラーが起きました。");
+    err.data = json;
+    throw err;
+  }
+  return json;
+}
+
+function loading(text) {
+  view.innerHTML = `<div class="spinner">${esc(text || "読み込んでいます…")}</div>`;
+}
+
+function errorBox(e) {
+  return `<div class="msg error">${esc(e && e.message ? e.message : e)}</div>`;
+}
+
+// 画面の中に出す確認・入力・お知らせ。
+// （ブラウザ標準のダイアログはサイトのアドレスが表示されるため使わない）
+// 戻り値：確認 → true／false、入力 → 入力した文字／null、お知らせ → true
+function dialog({ message, okText = "OK", cancelText = null, danger = false, input = null }) {
+  return new Promise(resolve => {
+    const ov = document.createElement("div");
+    ov.className = "overlay";
+    ov.innerHTML = `<div class="dialog" role="dialog" aria-modal="true">
+      <p>${esc(message)}</p>
+      ${input ? `<input id="dlg-input" value="${esc(input.value || "")}" placeholder="${esc(input.placeholder || "")}">` : ""}
+      <div class="row-buttons">
+        ${cancelText ? `<button class="secondary" id="dlg-cancel">${esc(cancelText)}</button>` : ""}
+        <button class="${danger ? "danger" : "primary"}" id="dlg-ok">${esc(okText)}</button>
+      </div>
+    </div>`;
+    document.body.appendChild(ov);
+    const field = ov.querySelector("#dlg-input");
+    const close = value => { ov.remove(); resolve(value); };
+    ov.querySelector("#dlg-ok").onclick = () => close(input ? field.value : true);
+    const cancel = ov.querySelector("#dlg-cancel");
+    if (cancel) cancel.onclick = () => close(input ? null : false);
+    if (field) field.focus();
+  });
+}
+const alertBox = message => dialog({ message });
+const confirmBox = (message, okText, danger) => dialog({ message, okText: okText || "はい", cancelText: "やめる", danger });
+
+function statusBadge(s) {
+  if (s === ST.OK) return `<span class="badge">確認済み</span>`;
+  if (s === ST.WAIT) return `<span class="badge warn">確認待ち</span>`;
+  return `<span class="badge off">${esc(s)}</span>`;
+}
+
+// 登録内容の表
+function detailTable(m) {
+  return `<table class="summary">
+    <tr><th>氏名</th><td>${esc(m.name)}</td></tr>
+    <tr><th>ふりがな</th><td>${esc(m.kana)}</td></tr>
+    <tr><th>世帯代表者</th><td>${esc(m.head)}</td></tr>
+    <tr><th>班名</th><td>${esc(m.han)}</td></tr>
+    <tr><th>地区PTA班名</th><td>${esc(m.pta || "（なし）")}</td></tr>
+    ${m.comment ? `<tr><th>コメント</th><td style="white-space:pre-wrap">${esc(m.comment)}</td></tr>` : ""}
+  </table>`;
+}
+
+function renderTabs() {
+  const tabs = [["me", "会員確認"]];
+  if (state.isStaff) tabs.push(["staff", "担当者"]);
+  const nav = document.getElementById("tabs");
+  nav.innerHTML = tabs.map(([k, label]) =>
+    `<button data-tab="${k}" class="${state.tab === k ? "active" : ""}">${label}</button>`).join("");
+  nav.querySelectorAll("button").forEach(b => b.onclick = () => go(b.dataset.tab));
+}
+
+function go(tab) {
+  state.tab = tab;
+  renderTabs();
+  window.scrollTo(0, 0);
+  if (tab === "staff") showStaff();
+  else showMe();
+}
+
+// 前回の内容をこのスマホに覚えておく（次に開いたとき、読み込みを待たずに先に出すため）
+function saveCache(key, value) {
+  try { localStorage.setItem("cache:" + key, JSON.stringify({ at: Date.now(), value })); } catch (e) { /* 保存できなくても動く */ }
+}
+function loadCache(key, maxAgeMs) {
+  try {
+    const c = JSON.parse(localStorage.getItem("cache:" + key) || "null");
+    if (c && Date.now() - c.at < maxAgeMs) return c.value;
+  } catch (e) { /* 読めなければ使わない */ }
+  return null;
+}
+
+function applyInit(r) {
+  state.me = r.me;
+  state.choices = r.choices || { han: [], pta: [] };
+  state.ptaOnly = r.ptaOnly || state.ptaOnly;
+  state.contact = r.contact || "";
+  state.isStaff = !!r.isStaff;
+  state.staffName = r.staffName || "";
+}
+
+// ---------- 会員確認（本人） ----------
+// stale＝前回の内容を仮に出しているとき（ボタンは出さない）
+function showMe(notice, stale) {
+  const m = state.me;
+  let html = notice ? `<div class="msg info">${esc(notice)}</div>` : "";
+  if (stale) html += `<div class="msg info">前回の内容を表示しています。最新の情報を読み込み中です…</div>`;
+
+  if (m && (m.status === ST.WAIT || m.status === ST.OK)) {
+    html += `<div class="card">
+      <h2>わたしの登録${statusBadge(m.status)}</h2>
+      <p class="muted">${m.status === ST.OK
+        ? "会員確認が済んでいます。"
+        : "担当者が確認しています。確認が済んだら、公式LINEでお知らせします。"}</p>
+      ${detailTable(m)}
+      <p class="muted">受付番号：${esc(m.id)}　受付日時：${esc(m.created)}</p>
+      ${stale ? "" : `<button class="secondary" id="edit">登録内容を変更する</button>
+        <button class="danger" id="cancel">登録を取り消す</button>`}
+    </div>`;
+    if (m.status === ST.OK) html += `<p class="muted">氏名・世帯代表者・班名などを変更すると、担当者がもう一度確認します（コメントだけの変更なら確認済みのままです）。</p>`;
+  } else {
+    if (m && m.status === ST.NG) {
+      html += `<div class="msg error">前回のお申し込みは、確認ができませんでした。${m.reason ? `<br>理由：${esc(m.reason)}` : ""}<br>内容を確かめて、もう一度お申し込みください。</div>`;
+    }
+    html += `<div class="card">
+      <h2>会員確認のお申し込み</h2>
+      <p>桜台自治会の会員であることを確認するためのお申し込みです。氏名と班名などを入れて送ってください。担当者が確認したら、公式LINEでお知らせします。</p>
+      ${stale ? "" : `<button class="primary" id="start">申し込む</button>`}
+    </div>`;
+  }
+  if (state.contact) html += `<p class="muted">お問い合わせ：${esc(state.contact)}</p>`;
+  if (!state.isStaff && !stale) html += `<p class="center"><button class="link" id="staff-reg">担当者の方はこちら</button></p>`;
+  view.innerHTML = html;
+
+  const on = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
+  on("start", () => startForm(m && !LIVE(m) ? m : null, false));
+  on("edit", () => startForm(m, true));
+  on("cancel", async () => {
+    if (!(await confirmBox("会員確認の登録を取り消します。よろしいですか？\n取り消したあと、もう一度申し込むこともできます。", "取り消す", true))) return;
+    const b = document.getElementById("cancel");
+    b.disabled = true;
+    try {
+      const r = await api("cancel");
+      state.me = r.me;
+      showMe("登録を取り消しました。");
+    } catch (e) {
+      b.disabled = false;
+      alertBox(e.message);
+    }
+  });
+  on("staff-reg", () => showStaffRegister());
+}
+
+function LIVE(m) { return m.status === ST.WAIT || m.status === ST.OK; }
+
+// 入力画面を開く。from＝前の内容（あれば入れておく）、isEdit＝今の登録の変更
+function startForm(from, isEdit) {
+  const f = from || {};
+  state.draft = {
+    isEdit,
+    name: f.name || "", kana: f.kana || "", head: f.head || "", han: f.han || "", pta: f.pta || "", comment: f.comment || "",
+    headIsMe: !!(f.name && f.head && f.name === f.head),
+  };
+  showForm();
+}
+
+function showForm(err) {
+  const d = state.draft;
+  const options = (list, value, placeholder) =>
+    `<option value="">${esc(placeholder)}</option>` +
+    list.map(x => `<option ${x === value ? "selected" : ""}>${esc(x)}</option>`).join("") +
+    (value && list.indexOf(value) < 0 ? `<option selected>${esc(value)}</option>` : "");
+  view.innerHTML = `${err ? errorBox(err) : ""}
+  ${d.isEdit ? `<div class="msg info">登録内容の変更です。</div>` : ""}
+  <div class="card">
+    <label style="margin-top:0">氏名<span class="req">必須</span></label>
+    <input id="f-name" value="${esc(d.name)}" placeholder="例：桜台 太郎" autocomplete="name">
+    <label>氏名ふりがな<span class="req">必須</span></label>
+    <input id="f-kana" value="${esc(d.kana)}" placeholder="例：さくらだい たろう">
+    <label>世帯代表者名<span class="req">必須</span></label>
+    <label class="choice"><input type="checkbox" id="f-head-me" ${d.headIsMe ? "checked" : ""}>自分が世帯代表者</label>
+    <input id="f-head" value="${esc(d.head)}" placeholder="例：桜台 一郎" style="margin-top:.35rem" ${d.headIsMe ? "disabled" : ""}>
+  </div>
+  <div class="card">
+    <label style="margin-top:0">班名<span class="req">必須</span></label>
+    <select id="f-han">${options(state.choices.han, d.han, "選んでください")}</select>
+    <label>地区PTA班名<span id="pta-mark"></span></label>
+    <select id="f-pta">${options(state.choices.pta, d.pta, "選ばない")}</select>
+    <p class="muted">班名で「${esc(state.ptaOnly)}」を選んだ方は、地区PTA班名も選んでください。</p>
+  </div>
+  <div class="card">
+    <label style="margin-top:0">コメント${reqMark(false)}</label>
+    <textarea id="f-comment" placeholder="連絡事項があればご記入ください">${esc(d.comment)}</textarea>
+  </div>
+  <button class="primary" id="to-confirm">入力内容を確認する</button>
+  <button class="link" id="back">← 戻る</button>`;
+
+  const name = document.getElementById("f-name");
+  const head = document.getElementById("f-head");
+  const headMe = document.getElementById("f-head-me");
+  const han = document.getElementById("f-han");
+  const syncHead = () => {
+    head.disabled = headMe.checked;
+    if (headMe.checked) head.value = name.value;
+  };
+  headMe.onchange = syncHead;
+  name.oninput = () => { if (headMe.checked) head.value = name.value; };
+  const syncPta = () => {
+    document.getElementById("pta-mark").innerHTML = reqMark(han.value === state.ptaOnly);
+  };
+  han.onchange = syncPta;
+  syncHead();
+  syncPta();
+  document.getElementById("to-confirm").onclick = () => { readForm(); confirmForm(); };
+  document.getElementById("back").onclick = () => { state.draft = null; showMe(); };
+  window.scrollTo(0, 0);
+}
+
+function readForm() {
+  const d = state.draft;
+  const v = id => document.getElementById(id).value.trim();
+  d.name = v("f-name");
+  d.kana = v("f-kana");
+  d.headIsMe = document.getElementById("f-head-me").checked;
+  d.head = d.headIsMe ? d.name : v("f-head");
+  d.han = v("f-han");
+  d.pta = v("f-pta");
+  d.comment = v("f-comment");
+}
+
+function confirmForm() {
+  const d = state.draft;
+  const problems = [];
+  if (!d.name) problems.push("氏名を入力してください。");
+  if (!d.kana) problems.push("氏名のふりがなを入力してください。");
+  if (!d.head) problems.push("世帯代表者名を入力してください。");
+  if (!d.han) problems.push("班名を選んでください。");
+  if (d.han === state.ptaOnly && !d.pta) problems.push(`班名で「${state.ptaOnly}」を選んだときは、地区PTA班名も選んでください。`);
+  if (problems.length) { showForm(problems.join(" ")); return; }
+
+  const label = d.isEdit ? "この内容に変更する" : "この内容で申し込む";
+  view.innerHTML = `<div class="msg info">まだ${d.isEdit ? "変更" : "申し込み"}は終わっていません。内容を確かめて「${label}」を押してください。</div>
+  <div class="card">${detailTable(d)}</div>
+  <button class="primary" id="submit">${label}</button>
+  <button class="secondary" id="fix">入力に戻って直す</button>`;
+  document.getElementById("fix").onclick = () => showForm();
+  document.getElementById("submit").onclick = submitForm;
+  window.scrollTo(0, 0);
+}
+
+async function submitForm() {
+  const d = state.draft;
+  const btn = document.getElementById("submit");
+  btn.disabled = true;
+  btn.textContent = "送信しています…";
+  try {
+    const r = await api("submit", { name: d.name, kana: d.kana, head: d.head, han: d.han, pta: d.pta, comment: d.comment });
+    state.me = r.me;
+    state.draft = null;
+    view.innerHTML = `<div class="card center">
+      <h2>${r.isNew ? "お申し込みを受け付けました" : "登録内容を変更しました"}</h2>
+      <p>${r.isNew || r.backToWait ? "担当者が確認したら、公式LINEでお知らせします。" : ""}</p>
+      <p class="muted">受付番号：${esc(r.me.id)}</p>
+      <p class="muted">${r.notified ? "公式LINEに受付のお知らせを送りました。" : "お知らせを送れませんでしたが、お申し込みは受け付けています。"}</p>
+    </div>
+    <button class="secondary" id="done">わたしの登録を見る</button>`;
+    document.getElementById("done").onclick = () => showMe();
+  } catch (e) {
+    showForm(e);
+  }
+}
+
+// ---------- 担当者登録 ----------
+function showStaffRegister(err) {
+  view.innerHTML = `${err ? errorBox(err) : ""}<div class="card">
+    <h2>担当者の登録</h2>
+    <p class="muted">合言葉（自治会の役員から聞いたもの）を入れると、会員確認の申し込みを処理する「担当者」タブが出るようになります。</p>
+    <label>お名前</label><input id="s-name" value="${esc(state.staffName || "")}">
+    <label>合言葉</label><input id="s-code" autocomplete="off">
+    <button class="primary" id="s-submit">登録する</button>
+  </div>
+  <button class="link" id="back">← 戻る</button>`;
+  document.getElementById("back").onclick = () => go("me");
+  document.getElementById("s-submit").onclick = async () => {
+    const btn = document.getElementById("s-submit");
+    btn.disabled = true;
+    try {
+      const r = await api("staffRegister", { name: document.getElementById("s-name").value, code: document.getElementById("s-code").value });
+      state.isStaff = true;
+      state.staffName = r.staffName;
+      state.tab = "staff";
+      renderTabs();
+      showStaff("担当者として登録しました。");
+    } catch (e) {
+      showStaffRegister(e);
+    }
+  };
+}
+
+// ---------- 担当者メニュー ----------
+async function showStaff(notice) {
+  loading();
+  try {
+    state.staff = await api("staffList");
+    renderStaff(notice);
+  } catch (e) {
+    view.innerHTML = errorBox(e);
+  }
+}
+
+function renderStaff(notice) {
+  const r = state.staff;
+  const groups = {
+    wait: r.members.filter(m => m.status === ST.WAIT),
+    ok: r.members.filter(m => m.status === ST.OK),
+    other: r.members.filter(m => m.status !== ST.WAIT && m.status !== ST.OK),
+  };
+  let list = groups[state.filter];
+  let html = notice ? `<div class="msg info">${esc(notice)}</div>` : "";
+  html += `<div class="filter">
+    <button data-f="wait" class="${state.filter === "wait" ? "on" : ""}">確認待ち ${groups.wait.length}</button>
+    <button data-f="ok" class="${state.filter === "ok" ? "on" : ""}">確認済み ${groups.ok.length}</button>
+    <button data-f="other" class="${state.filter === "other" ? "on" : ""}">お断り・取り消し</button>
+  </div>`;
+
+  if (state.filter === "ok") {
+    html += `<div class="card">
+      <details><summary>班ごとの人数（確認済み ${r.counts.total}人）</summary>
+        <ul class="count-list">${r.counts.han.map(x => `<li>${esc(x.name)}：${x.count}人</li>`).join("") || "<li>まだいません</li>"}</ul>
+        ${r.counts.pta.length ? `<p class="meta" style="margin-top:.4rem">地区PTA班</p>
+        <ul class="count-list">${r.counts.pta.map(x => `<li>${esc(x.name)}：${x.count}人</li>`).join("")}</ul>` : ""}
+      </details>
+      <label>班で絞り込む</label>
+      <select id="han-filter"><option value="">すべての班</option>${r.choices.han.map(x => `<option ${x === state.han ? "selected" : ""}>${esc(x)}</option>`).join("")}</select>
+      <label>名前で探す</label>
+      <input id="search" value="${esc(state.search)}" placeholder="氏名・ふりがな・世帯代表者の一部">
+    </div>`;
+    if (state.han) list = list.filter(m => m.han === state.han);
+    const q = state.search.replace(/\s+/g, "");
+    if (q) list = list.filter(m => [m.name, m.kana, m.head].some(s => String(s).replace(/\s+/g, "").indexOf(q) >= 0));
+  }
+
+  if (!list.length) {
+    html += `<div class="card center muted">${state.filter === "wait" ? "確認待ちの申し込みはありません。" : "該当する人はいません。"}</div>`;
+  }
+  list.forEach(m => {
+    let buttons = "";
+    if (m.status === ST.WAIT) {
+      buttons = `<div class="row-buttons">
+        <button class="danger" data-ng="${esc(m.id)}">お断り</button>
+        <button class="primary" data-ok="${esc(m.id)}">承認する</button>
+      </div>`;
+    } else if (m.status === ST.OK) {
+      buttons = `<button class="danger" data-cancel="${esc(m.id)}">登録を取り消す（転居・退会など）</button>`;
+    }
+    html += `<div class="card">
+      <h2>${esc(m.name)}${statusBadge(m.status)}</h2>
+      ${detailTable(m)}
+      <p class="muted">受付：${esc(m.created)}　${m.lineName ? `LINE名：${esc(m.lineName)}` : (m.viaLine ? "" : "（LINE以外）")}
+        ${m.by ? `<br>${esc(m.status)}：${esc(m.updated)}（${esc(m.by)}）` : ""}
+        ${m.reason ? `<br>伝えた理由：${esc(m.reason)}` : ""}</p>
+      ${m.memo ? `<p class="memo">${esc(m.memo)}</p>` : ""}
+      ${buttons}
+    </div>`;
+  });
+  html += `<button class="link" id="reload">↻ 一覧を読み直す</button>`;
+  view.innerHTML = html;
+
+  view.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { state.filter = b.dataset.f; renderStaff(); });
+  const hanSel = document.getElementById("han-filter");
+  if (hanSel) hanSel.onchange = () => { state.han = hanSel.value; renderStaff(); };
+  const search = document.getElementById("search");
+  if (search) search.onchange = () => { state.search = search.value.trim(); renderStaff(); };
+  document.getElementById("reload").onclick = () => showStaff();
+
+  const find = id => r.members.find(m => m.id === id);
+  view.querySelectorAll("[data-ok]").forEach(b => b.onclick = async () => {
+    const m = find(b.dataset.ok);
+    if (!(await confirmBox(`${m.name} さん（${m.han}）を「確認済み」にして、本人にLINEで知らせます。`, "承認する"))) return;
+    staffAction(b, "staffApprove", { id: m.id }, x => `${x.name} さんを確認済みにしました。` + sentText(x));
+  });
+  view.querySelectorAll("[data-ng]").forEach(b => b.onclick = async () => {
+    const m = find(b.dataset.ng);
+    const reason = await dialog({
+      message: `${m.name} さんの申し込みをお断りします。本人にLINEで伝える理由を入れてください。`,
+      okText: "お断りを送る", cancelText: "やめる", danger: true,
+      input: { placeholder: "例：名簿で確認できませんでした。総務部までご連絡ください" },
+    });
+    if (reason == null) return;
+    if (!reason.trim()) { alertBox("理由を入れてください。"); return; }
+    staffAction(b, "staffReject", { id: m.id, reason }, x => `${x.name} さんの申し込みをお断りしました。` + sentText(x));
+  });
+  view.querySelectorAll("[data-cancel]").forEach(b => b.onclick = async () => {
+    const m = find(b.dataset.cancel);
+    const reason = await dialog({
+      message: `${m.name} さんの登録を取り消します。理由があれば入れてください（なくてもかまいません）。`,
+      okText: "次へ", cancelText: "やめる", danger: true, input: { placeholder: "例：転居のため" },
+    });
+    if (reason == null) return;
+    const notify = await dialog({ message: "本人にLINEで知らせますか？", okText: "知らせる", cancelText: "知らせない" });
+    staffAction(b, "staffCancel", { id: m.id, reason, notify }, x => `${x.name} さんの登録を取り消しました。` + (notify ? sentText(x) : ""));
+  });
+}
+
+function sentText(r) {
+  return r.notified ? "本人にLINEで知らせました。" : "（LINEのお知らせは送れませんでした）";
+}
+
+async function staffAction(btn, action, data, doneText) {
+  btn.disabled = true;
+  try {
+    const r = await api(action, data);
+    state.staff = r;
+    renderStaff(doneText(r));
+  } catch (e) {
+    // すでに別の担当者が処理していたときは、読み直した一覧が返ってくる
+    if (e.data && e.data.members) {
+      state.staff = e.data;
+      renderStaff();
+    } else {
+      btn.disabled = false;
+    }
+    alertBox(e.message);
+  }
+}
+
+// ---------- 起動 ----------
+async function main() {
+  try {
+    await liff.init({ liffId: LIFF_ID });
+    if (!liff.isLoggedIn()) {
+      liff.login({ redirectUri: location.href });
+      return;
+    }
+    // 前回の内容（7日以内）があれば先に出し、裏で最新を読み込む
+    const cached = loadCache("init", 7 * 86400000);
+    if (cached) {
+      applyInit(cached);
+      renderTabs();
+      showMe("", true);
+    }
+    const r = await api("init");
+    applyInit(r);
+    saveCache("init", { me: r.me, choices: r.choices, ptaOnly: r.ptaOnly, contact: r.contact, isStaff: r.isStaff, staffName: r.staffName });
+    renderTabs();
+    if (state.tab === "me" && !state.draft) showMe();
+  } catch (e) {
+    renderTabs();
+    view.innerHTML = errorBox(e);
+  }
+}
+main();
+</script>
+</body>
+</html>
