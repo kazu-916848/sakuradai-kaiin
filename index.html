@@ -62,9 +62,20 @@
   label.choice { display: flex; align-items: center; gap: .5rem; font-weight: normal; margin-top: .35rem; padding: .4rem .55rem; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
   label.choice input { width: 1.3rem; height: 1.3rem; flex: none; margin: 0; }
   /* ---------- 会員確認 ---------- */
-  .filter { display: flex; gap: .3rem; flex-wrap: wrap; margin-bottom: .6rem; }
-  .filter button { flex: 1 1 auto; border: 2px solid var(--main); background: #fff; color: var(--main); border-radius: 8px; padding: .4rem .3rem; font-size: .9rem; font-family: inherit; font-weight: bold; }
-  .filter button.on { background: var(--main); color: #fff; }
+  /* 担当者メニューのフォルダー型タブ。文字を大きくしても折り返さないよう、タブの文字だけ大きさを抑える */
+  .folder-tabs { display: flex; align-items: flex-end; gap: 4px; padding: 0 6px; }
+  .folder-tabs button { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 42px; margin-bottom: -1px; padding: 4px; white-space: nowrap; border: 1px solid var(--line); border-radius: 10px 10px 0 0; background: #e4e8e5; color: var(--sub); font-size: 16px; font-family: inherit; font-weight: bold; }
+  .folder-tabs button.on { position: relative; min-height: 48px; background: #fff; color: var(--main); border-top: 4px solid var(--main); border-bottom-color: #fff; }
+  .count-dot { min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: #d32f2f; color: #fff; font-size: 14px; line-height: 22px; text-align: center; }
+  /* 幅の狭いスマホでは、タブがはみ出さないよう少し小さくする */
+  @media (max-width: 370px) {
+    .folder-tabs { gap: 2px; padding: 0 4px; }
+    .folder-tabs button { font-size: 13px; padding: 4px 2px; gap: 3px; }
+    .count-dot { min-width: 18px; height: 18px; line-height: 18px; padding: 0 4px; font-size: 12px; }
+  }
+  .folder-body { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 0 .75rem; margin-bottom: .6rem; }
+  .folder-body .card { border: none; border-radius: 0; padding: .75rem 0; margin: 0; }
+  .folder-body .card + .card { border-top: 2px solid var(--line); }
   .count-list { display: flex; flex-wrap: wrap; gap: .2rem .8rem; font-size: .95rem; margin: .3rem 0 0; padding: 0; list-style: none; }
   table.summary th { width: 6.6em; }
   .memo { white-space: pre-wrap; font-size: .85rem; color: var(--sub); margin: .3rem 0 0; }
@@ -79,7 +90,7 @@
 </header>
 <nav id="tabs"></nav>
 <main id="view"><div class="spinner">読み込んでいます…</div></main>
-<p class="muted center" style="margin:.4rem 0 1rem">画面の版：第1.2版</p>
+<p class="muted center" style="margin:.4rem 0 1rem">画面の版：第1.3版</p>
 <script>
 // ▼ここを書き換える
 const LIFF_ID = '2013331353-l6hVkrWd';
@@ -446,11 +457,12 @@ function renderStaff(notice) {
   };
   let list = groups[state.filter];
   let html = notice ? `<div class="msg info">${esc(notice)}</div>` : "";
-  html += `<div class="filter">
-    <button data-f="wait" class="${state.filter === "wait" ? "on" : ""}">確認待ち ${groups.wait.length}</button>
+  html += `<div class="folder-tabs">
+    <button data-f="wait" class="${state.filter === "wait" ? "on" : ""}">確認待ち${groups.wait.length ? `<span class="count-dot">${groups.wait.length}</span>` : ""}</button>
     <button data-f="ok" class="${state.filter === "ok" ? "on" : ""}">確認済み ${groups.ok.length}</button>
-    <button data-f="other" class="${state.filter === "other" ? "on" : ""}">お断り・取り消し</button>
-  </div>`;
+    <button data-f="other" class="${state.filter === "other" ? "on" : ""}">お断り・取消</button>
+  </div>
+  <div class="folder-body">`;
 
   if (state.filter === "ok") {
     html += `<div class="card">
@@ -492,7 +504,8 @@ function renderStaff(notice) {
       ${buttons}
     </div>`;
   });
-  html += `<button class="link" id="reload">↻ 一覧を読み直す</button>`;
+  html += `</div>
+  <button class="link" id="reload">↻ 一覧を読み直す</button>`;
   view.innerHTML = html;
 
   view.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { state.filter = b.dataset.f; renderStaff(); });
