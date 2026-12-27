@@ -1,5 +1,5 @@
 /**
- * 桜台自治会 会員確認システム 第1版
+ * 桜台自治会 会員確認システム 第1.2版
  * ------------------------------------------------------------
  * Googleスプレッドシートに紐づけて使う Google Apps Script です。
  * 作り方はイベント申込システムと同じで、別のスプレッドシート・別のミニアプリとして動きます。
@@ -217,6 +217,7 @@ function doGet() {
 
 // 画面を開いたときの最初の1回：自分の登録・選択肢・担当者かどうか
 function actInit_(user) {
+  fillLineName_(user);
   const conf = getSettings_();
   const staff = findStaff_(user.userId);
   return {
@@ -227,6 +228,15 @@ function actInit_(user) {
     isStaff: !!staff,
     staffName: staff ? staff.name : '',
   };
+}
+
+// 今の登録の「LINEの表示名」が空欄なら書き入れる（第1.1版までに登録した人の分を埋めるため）
+function fillLineName_(user) {
+  if (!user.displayName) return;
+  const live = readMembers_().find(m => m.userId === user.userId && LIVE.indexOf(m.status) >= 0);
+  if (!live || live.lineName) return;
+  sheet_(SH.MEMBER).getRange(live.row, MB.LINE_NAME + 1).setValue(cellText_(user.displayName));
+  changed_();
 }
 
 // 自分のいちばん新しい申し込み（今の登録がなければ、お断り・取り消しの最後の1件）
@@ -663,7 +673,8 @@ function verifyIdToken_(idToken) {
     if (res.getResponseCode() === 200) {
       const body = JSON.parse(res.getContentText());
       if (body.sub) {
-        const user = { userId: body.sub, displayName: clean_(body.name, 60) };
+        // 表示名はIDトークンに入っていればそれを使い、なければ公式LINEのプロフィールから取る
+        const user = { userId: body.sub, displayName: clean_(body.name, 60) || profileName_(body.sub) };
         const ttl = Math.min(600, Math.floor(Number(body.exp || 0) - Date.now() / 1000) - 30);
         if (ttl > 10) cache.put(key, JSON.stringify(user), ttl);
         return user;
@@ -671,6 +682,24 @@ function verifyIdToken_(idToken) {
     }
   }
   fail_('LINEのログインを確認できませんでした。画面を閉じて開き直してください。');
+}
+
+// 公式LINEのプロフィールから表示名を取る（公式LINEを友だち追加している人だけ取れる）。取れなければ空文字
+function profileName_(userId) {
+  try {
+    const res = UrlFetchApp.fetch('https://api.line.me/v2/bot/profile/' + encodeURIComponent(userId), {
+      headers: { Authorization: 'Bearer ' + prop_('LINE_MESSAGING_TOKEN') },
+      muteHttpExceptions: true,
+    });
+    if (res.getResponseCode() !== 200) {
+      console.warn('プロフィール取得失敗 ' + res.getResponseCode() + ' ' + res.getContentText());
+      return '';
+    }
+    return clean_(JSON.parse(res.getContentText()).displayName, 60);
+  } catch (err) {
+    console.warn('プロフィール取得失敗 ' + err);
+    return '';
+  }
 }
 
 // 何人かにまとめて送る（LINEへの問い合わせを同時に行うので速い）。成功した数を返す
